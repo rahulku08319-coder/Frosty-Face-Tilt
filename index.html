@@ -1,0 +1,3608 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Frosty Face Tilt</title>
+  <!-- YouTube Playables SDK v1 MUST load before any game code -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #88dbff;
+      font-family: 'VarelaRound', sans-serif;
+      color: #0b2545;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      background: #88dbff;
+    }
+
+    /* Full-screen UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.35fr) minmax(175px, 1fr);
+      align-items: start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    /* Modern frosted-glass / ice-crystal HUD plate style */
+    .frost-plate {
+      background: linear-gradient(160deg, rgba(248, 254, 255, 0.82) 0%, rgba(208, 238, 255, 0.72) 100%);
+      backdrop-filter: blur(18px) saturate(155%);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      border: 2px solid rgba(11, 59, 102, 0.78);
+      border-radius: 18px;
+      box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+        inset 0 -2px 10px rgba(56, 189, 248, 0.2),
+        0 4px 0 rgba(11, 59, 102, 0.82),
+        0 12px 28px rgba(7, 41, 77, 0.22);
+    }
+
+    /* Top-left Score & Ice Integrity */
+    .score-panel {
+      padding: 10px 14px;
+      max-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .score-label {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.6px;
+      color: #0e5a8a;
+    }
+
+    .score-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 28px;
+      line-height: 1;
+      color: #0b2545;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .best-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #164e63;
+      font-weight: 700;
+    }
+
+    .mult-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f59e0b;
+      color: #fff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      border: 2px solid #78350f;
+      box-shadow: 0 2px 0 #78350f;
+      transition: transform 0.15s ease;
+    }
+
+    .integrity-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .integrity-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0e5a8a;
+    }
+
+    .integrity-track {
+      height: 11px;
+      border-radius: 999px;
+      background: #0c2d48;
+      border: 2px solid #0b3b66;
+      overflow: hidden;
+    }
+
+    .integrity-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8, #67e8f9);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    /* Top-center Balance Meter */
+    .balance-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .balance-plate {
+      width: 100%;
+      max-width: 360px;
+      padding: 8px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .balance-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+      color: #0e5a8a;
+    }
+
+    .balance-track {
+      position: relative;
+      height: 24px;
+      border-radius: 999px;
+      border: 3px solid #0b3b66;
+      background: linear-gradient(
+        90deg,
+        #ef4444 0%,
+        #f59e0b 20%,
+        #22c55e 40%,
+        #4ade80 50%,
+        #22c55e 60%,
+        #f59e0b 80%,
+        #ef4444 100%
+      );
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.25);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .balance-track.slippery-active {
+      border-color: #67e8f9;
+      box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.22), 0 0 14px rgba(56, 232, 255, 0.85);
+    }
+
+    .balance-center-tick {
+      position: absolute;
+      left: 50%;
+      top: -3px;
+      bottom: -3px;
+      width: 4px;
+      transform: translateX(-50%);
+      background: #ffffff;
+      border-radius: 2px;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .balance-needle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 22px;
+      height: 30px;
+      transform: translate(-50%, -50%);
+      background: #ffffff;
+      border: 3px solid #0b2545;
+      border-radius: 8px;
+      box-shadow: 0 3px 0 #0b2545;
+    }
+
+    .alert-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+      background: #0284c7;
+      border: 3px solid #0b2545;
+      box-shadow: 0 3px 0 #0b2545;
+      opacity: 0;
+      transform: translateY(-4px) scale(0.95);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .alert-pill.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .alert-pill.crack {
+      background: #ef4444;
+    }
+
+    .alert-pill.wind {
+      background: #0ea5e9;
+    }
+
+    .alert-pill.clutch {
+      background: #f59e0b;
+    }
+
+    .alert-pill.slippery {
+      background: linear-gradient(90deg, #06b6d4, #0284c7);
+      border-color: #bae6fd;
+      box-shadow: 0 3px 0 #0b2545, 0 0 18px rgba(56, 232, 255, 0.78);
+    }
+
+    /* Full-viewport animated frost vignette & edge ice crystals overlay */
+    #frost-overlay-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 7;
+    }
+
+    /* Directional Wind Gauge HUD (calm / telegraph / active gust) */
+    .wind-bar {
+      width: 100%;
+      max-width: 300px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(11, 45, 78, 0.78);
+      border: 3px solid #38bdf8;
+      box-shadow: 0 3px 0 #0b2545, 0 5px 12px rgba(7, 41, 77, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.9;
+      transform: scale(0.98);
+      transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, opacity 0.16s ease;
+      pointer-events: none;
+    }
+
+    .wind-bar.phase-calm {
+      opacity: 0.82;
+      border-color: rgba(125, 211, 252, 0.7);
+      background: rgba(11, 45, 78, 0.68);
+    }
+
+    .wind-bar.phase-telegraph {
+      opacity: 1;
+      transform: scale(1.03);
+      background: rgba(120, 53, 15, 0.92);
+      border-color: #fbbf24;
+      box-shadow: 0 3px 0 #451a03, 0 0 18px rgba(251, 191, 36, 0.65);
+      animation: wind-telegraph-pulse 0.42s ease-in-out infinite alternate;
+    }
+
+    .wind-bar.phase-gust {
+      opacity: 1;
+      transform: scale(1.04);
+      background: rgba(3, 105, 161, 0.94);
+      border-color: #bae6fd;
+      box-shadow: 0 3px 0 #0b2545, 0 0 20px rgba(56, 189, 248, 0.75);
+    }
+
+    .wind-bar.phase-extreme {
+      opacity: 1;
+      transform: scale(1.06);
+      background: linear-gradient(90deg, rgba(153, 27, 27, 0.95), rgba(180, 83, 9, 0.95));
+      border-color: #fde047;
+      box-shadow: 0 3px 0 #450a0a, 0 0 24px rgba(251, 191, 36, 0.85);
+      animation: wind-telegraph-pulse 0.3s ease-in-out infinite alternate;
+    }
+
+    .wind-bar.phase-extreme .wind-arrow {
+      background: #fde047;
+      color: #7f1d1d;
+    }
+
+    .wind-bar.phase-extreme .wind-bar-text {
+      color: #fef08a;
+    }
+
+    .wind-bar.phase-extreme .wind-bar-fill {
+      background: linear-gradient(90deg, #f97316, #fde047);
+    }
+
+    @keyframes wind-telegraph-pulse {
+      0% { transform: scale(1.01); }
+      100% { transform: scale(1.05); }
+    }
+
+    .wind-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #e0f7ff;
+      line-height: 1;
+    }
+
+    .wind-bar.phase-telegraph .wind-arrow {
+      background: #f59e0b;
+      color: #ffffff;
+    }
+
+    .wind-bar.phase-gust .wind-arrow {
+      background: #38bdf8;
+      color: #082f49;
+    }
+
+    .wind-bar-text {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      color: #e0f7ff;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+
+    .wind-bar.phase-telegraph .wind-bar-text {
+      color: #fef3c7;
+    }
+
+    .wind-bar-track {
+      flex: 1;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    .wind-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #e0f7ff);
+      transition: width 0.06s linear, background 0.14s ease;
+    }
+
+    .wind-bar.phase-telegraph .wind-bar-fill {
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+    }
+
+    .wind-bar.dir-left .wind-bar-track {
+      justify-content: flex-end;
+    }
+
+    /* Subtle frosted screen-edge gust wash */
+    .wind-edge {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      width: min(140px, 20vw);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      z-index: 6;
+    }
+
+    .wind-edge.left {
+      left: 0;
+      background: linear-gradient(90deg, rgba(186, 230, 253, 0.55) 0%, rgba(186, 230, 253, 0) 100%);
+    }
+
+    .wind-edge.right {
+      right: 0;
+      background: linear-gradient(270deg, rgba(186, 230, 253, 0.55) 0%, rgba(186, 230, 253, 0) 100%);
+    }
+
+    /* Top-right Reaction Cam & Controls */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .reaction-cam-card {
+      width: 196px;
+      overflow: hidden;
+      padding: 0;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+    }
+
+    .reaction-cam-card.mood-shocked {
+      border-color: #ef4444;
+      box-shadow: 0 5px 0 #7f1d1d, 0 0 22px rgba(239, 68, 68, 0.65);
+      transform: scale(1.03);
+    }
+
+    .reaction-cam-card.mood-panicked {
+      border-color: #f97316;
+      box-shadow: 0 5px 0 #9a3412, 0 0 18px rgba(249, 115, 22, 0.55);
+    }
+
+    .reaction-cam-card.mood-wind {
+      border-color: #38bdf8;
+      box-shadow: 0 5px 0 #0369a1, 0 0 18px rgba(56, 189, 248, 0.55);
+    }
+
+    .reaction-cam-card.mood-clutch {
+      border-color: #f59e0b;
+      box-shadow: 0 5px 0 #78350f, 0 0 20px rgba(245, 158, 11, 0.6);
+    }
+
+    .reaction-cam-card.mood-splashed {
+      border-color: #0284c7;
+      box-shadow: 0 5px 0 #0c4a6e, 0 0 18px rgba(14, 165, 233, 0.5);
+    }
+
+    .cam-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: #0b3b66;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #fecaca;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+      animation: pulse-dot 1s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    #reaction-canvas {
+      display: block;
+      width: 100%;
+      height: 126px;
+      background: #0284c7;
+    }
+
+    .cam-caption {
+      padding: 5px 8px;
+      text-align: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #0b2545;
+      background: #f0f9ff;
+      border-top: 2px solid #0b3b66;
+    }
+
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .mini-btn {
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 3px solid #0b3b66;
+      background: #f0f9ff;
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0b3b66;
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .mini-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0b3b66;
+    }
+
+    .mini-btn.active {
+      background: #22c55e;
+      color: #ffffff;
+    }
+
+    .mini-btn.quality-ultra {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+    }
+
+    .quality-corner-btn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 25;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 3px solid #0b3b66;
+      background: #f0f9ff;
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0b3b66, 0 6px 14px rgba(7, 41, 77, 0.28);
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .quality-corner-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .quality-corner-btn.active {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+    }
+
+    /* Mobile / Touch Lean Buttons */
+    .touch-controls {
+      display: none;
+      width: 100%;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 4px;
+      pointer-events: none;
+    }
+
+    .touch-controls.show {
+      display: flex;
+    }
+
+    .lean-btn {
+      pointer-events: auto;
+      min-width: 106px;
+      min-height: 58px;
+      padding: 12px 18px;
+      border-radius: 18px;
+      border: 3px solid #0b3b66;
+      background: rgba(240, 249, 255, 0.9);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      box-shadow: 0 5px 0 #0b3b66;
+      touch-action: none;
+    }
+
+    .lean-btn.pressed {
+      background: #38bdf8;
+      color: #ffffff;
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    /* Overlays (Title & Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 20;
+      background: radial-gradient(circle at center, rgba(14, 116, 144, 0.08) 0%, rgba(7, 29, 58, 0.42) 100%);
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .frost-modal {
+      width: min(492px, 94vw);
+      max-height: 95dvh;
+      overflow-y: auto;
+      padding: 11px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: linear-gradient(170deg, rgba(248, 254, 255, 0.88) 0%, rgba(210, 240, 255, 0.82) 100%);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 2.5px solid rgba(11, 59, 102, 0.84);
+      border-radius: 24px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -3px 14px rgba(56, 189, 248, 0.16),
+        0 6px 0 rgba(11, 59, 102, 0.86),
+        0 24px 48px rgba(7, 35, 68, 0.34);
+    }
+
+    /* Unlockable Comical Hat Selector */
+    .hat-picker {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 5px 9px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hat-picker-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      color: #0e5a8a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+
+    .hat-btn {
+      min-height: 52px;
+      padding: 4px 4px;
+      border-radius: 11px;
+      border: 2.5px solid #0b3b66;
+      background: #f0f9ff;
+      color: #0b2545;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 2.5px 0 #0b3b66;
+      transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .hat-btn:hover:not(.locked) {
+      background: #e0f2fe;
+    }
+
+    .hat-btn:active:not(.locked) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0b3b66;
+    }
+
+    .hat-btn.equipped {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+      border-color: #92400e;
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    .hat-btn.locked {
+      background: #e2e8f0;
+      border-color: #64748b;
+      color: #475569;
+      box-shadow: 0 2px 0 #64748b;
+      cursor: not-allowed;
+      opacity: 0.88;
+    }
+
+    .hat-icon {
+      width: 34px;
+      height: 26px;
+      display: block;
+    }
+
+    .hat-btn.locked .hat-icon {
+      filter: grayscale(0.85) opacity(0.6);
+    }
+
+    .hat-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      line-height: 1.05;
+      color: #0b2545;
+    }
+
+    .hat-btn.locked .hat-name {
+      color: #475569;
+    }
+
+    .hat-status {
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.1;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(14, 90, 138, 0.12);
+      color: #0e5a8a;
+    }
+
+    .hat-btn.equipped .hat-status {
+      background: #92400e;
+      color: #ffffff;
+    }
+
+    .hat-btn.locked .hat-status {
+      background: rgba(71, 85, 105, 0.16);
+      color: #334155;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5.8vw, 46px);
+      line-height: 1.02;
+      color: #0284c7;
+      text-shadow: 0 4px 0 #0b3b66, 0 0 18px rgba(125, 211, 252, 0.7);
+      -webkit-text-stroke: 2px #0b3b66;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.35;
+      color: #0f3d5e;
+      max-width: 390px;
+    }
+
+    .cta-btn {
+      width: 100%;
+      max-width: 280px;
+      min-height: 48px;
+      padding: 10px 24px;
+      border-radius: 16px;
+      border: 4px solid #0b3b66;
+      background: linear-gradient(180deg, #ff7b54 0%, #f43f5e 100%);
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #0b3b66;
+      text-shadow: 0 2px 0 rgba(11, 37, 69, 0.55);
+      transition: transform 0.08s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .cta-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #0b3b66;
+    }
+
+    .webcam-btn {
+      width: 100%;
+      max-width: 280px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 14px;
+      border: 3px solid #0b3b66;
+      background: #e0f2fe;
+      color: #0b3b66;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0b3b66;
+    }
+
+    .webcam-btn.active {
+      background: #22c55e;
+      color: #ffffff;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: #0e5a8a;
+      background: rgba(255, 255, 255, 0.72);
+      border: 2px solid #7dd3fc;
+      border-radius: 12px;
+      padding: 7px 11px;
+      width: 100%;
+    }
+
+    .status-note {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0369a1;
+      min-height: 0;
+    }
+
+    .gameover-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: #ffffff;
+      border: 3px solid #0b3b66;
+      border-radius: 14px;
+      padding: 7px 6px;
+    }
+
+    .stat-box .k {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0e5a8a;
+      text-transform: uppercase;
+    }
+
+    .stat-box .v {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      color: #0b2545;
+    }
+
+    .new-best-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #f59e0b;
+      color: #ffffff;
+      border: 2px solid #78350f;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+    }
+
+    .new-best-tag.hidden {
+      display: none;
+    }
+
+    /* Compact Daily Streak & Challenge Banner on Title Screen */
+    .streak-strip {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(254, 243, 199, 0.92) 0%, rgba(224, 242, 254, 0.92) 100%);
+      border: 3px solid #0b3b66;
+      border-radius: 14px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      box-shadow: 0 3px 0 #0b3b66;
+    }
+
+    .streak-strip-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      border: 2px solid #7f1d1d;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+    }
+
+    .daily-status-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.4px;
+    }
+
+    .daily-status-pill.done {
+      background: #16a34a;
+    }
+
+    .streak-goal-text {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0b2545;
+      line-height: 1.25;
+    }
+
+    .secondary-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 340px;
+      justify-content: center;
+    }
+
+    .badges-btn {
+      flex: 1;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 3px solid #0b3b66;
+      background: linear-gradient(180deg, #fef08a 0%, #fbbf24 100%);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0b3b66;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease;
+    }
+
+    .badges-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .badge-count-chip {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #0b3b66;
+      color: #fef08a;
+      font-size: 12px;
+    }
+
+    /* Badges & Daily Streak Modal */
+    .badges-modal-card {
+      width: min(560px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: linear-gradient(180deg, rgba(250, 254, 255, 0.98) 0%, rgba(214, 241, 255, 0.97) 100%);
+      border: 4px solid #0b3b66;
+      border-radius: 24px;
+      box-shadow: 0 8px 0 #0b3b66, 0 20px 40px rgba(7, 41, 77, 0.4);
+    }
+
+    .badges-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .badges-modal-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #0284c7;
+      -webkit-text-stroke: 1.2px #0b3b66;
+      text-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .close-x-btn {
+      min-width: 42px;
+      min-height: 42px;
+      border-radius: 12px;
+      border: 3px solid #0b3b66;
+      background: #fee2e2;
+      color: #991b1b;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0b3b66;
+    }
+
+    .streak-card {
+      background: #ffffff;
+      border: 3px solid #0b3b66;
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .streak-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .streak-big {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .streak-big-num {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 36px;
+      line-height: 1;
+      color: #ef4444;
+      text-shadow: 0 2px 0 rgba(11, 59, 102, 0.25);
+    }
+
+    .streak-big-label {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      color: #0b2545;
+    }
+
+    .streak-best-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      border: 2px solid #0284c7;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      color: #0369a1;
+    }
+
+    .streak-pips {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .streak-pip {
+      height: 28px;
+      border-radius: 9px;
+      border: 2px solid #94a3b8;
+      background: #f1f5f9;
+      color: #64748b;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .streak-pip.filled {
+      background: linear-gradient(180deg, #fb923c 0%, #ef4444 100%);
+      border-color: #7f1d1d;
+      color: #ffffff;
+      box-shadow: 0 2px 0 #7f1d1d;
+    }
+
+    .daily-challenge-box {
+      background: #f0f9ff;
+      border: 2px solid #7dd3fc;
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .daily-ch-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #0369a1;
+      letter-spacing: 0.4px;
+    }
+
+    .daily-ch-desc {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0b2545;
+    }
+
+    .daily-bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      border: 2px solid #0b3b66;
+      overflow: hidden;
+    }
+
+    .daily-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      transition: width 0.25s ease;
+    }
+
+    .daily-bar-fill.done {
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+    }
+
+    .daily-bar-text {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0e5a8a;
+      text-align: right;
+    }
+
+    .badges-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      color: #0b3b66;
+    }
+
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .badge-card {
+      background: #ffffff;
+      border: 3px solid #0b3b66;
+      border-radius: 14px;
+      padding: 8px 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .badge-card.unlocked {
+      background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+      border-color: #ca8a04;
+      box-shadow: 0 3px 0 #854d0e;
+    }
+
+    .badge-card.locked {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      opacity: 0.84;
+    }
+
+    .badge-icon-wrap {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+    }
+
+    .badge-svg {
+      width: 42px;
+      height: 42px;
+      display: block;
+    }
+
+    .badge-card.locked .badge-svg {
+      filter: grayscale(0.9) opacity(0.55);
+    }
+
+    .badge-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .badge-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #0b2545;
+      line-height: 1.1;
+    }
+
+    .badge-desc {
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.25;
+    }
+
+    .badge-tag {
+      position: absolute;
+      top: 6px;
+      right: 7px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 9px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      color: #475569;
+    }
+
+    .badge-card.unlocked .badge-tag {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    /* Mid-Run & Game Over Achievement / Daily Toast */
+    .achievement-toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 120%);
+      z-index: 35;
+      pointer-events: none;
+      min-width: min(320px, 88vw);
+      max-width: min(410px, 92vw);
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: 3px solid #0b3b66;
+      background: linear-gradient(180deg, #fefce8 0%, #fde047 100%);
+      color: #0b2545;
+      box-shadow: 0 6px 0 #0b3b66, 0 12px 24px rgba(7, 41, 77, 0.35);
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      text-align: center;
+    }
+
+    .achievement-toast.visible {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    .achievement-toast.kind-daily {
+      background: linear-gradient(180deg, #dcfce7 0%, #86efac 100%);
+    }
+
+    .achievement-toast.kind-streak {
+      background: linear-gradient(180deg, #ffedd5 0%, #fdba74 100%);
+    }
+
+    .toast-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      color: #92400e;
+    }
+
+    .achievement-toast.kind-daily .toast-eyebrow {
+      color: #166534;
+    }
+
+    .toast-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      line-height: 1.15;
+      color: #0b2545;
+    }
+
+    .toast-detail {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact phone / narrow editor responsive layout */
+    @media (max-width: 780px) {
+      .hud-top {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "score cam"
+          "balance balance";
+        gap: 8px;
+      }
+      .score-panel {
+        grid-area: score;
+        padding: 7px 10px;
+        max-width: none;
+      }
+      .score-value { font-size: 22px; }
+      .right-column { grid-area: cam; }
+      .balance-center { grid-area: balance; }
+      .reaction-cam-card { width: 152px; }
+      #reaction-canvas { height: 92px; }
+      .cam-caption { font-size: 12px; padding: 3px 6px; }
+      .mini-btn { min-height: 36px; padding: 5px 9px; font-size: 12px; }
+      .badges-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-height: 440px) {
+      /* Landscape phone (844x390) */
+      .hud-top {
+        grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.3fr) minmax(150px, 1fr);
+        grid-template-areas: "score balance cam";
+        gap: 8px;
+      }
+      .reaction-cam-card { width: 148px; }
+      #reaction-canvas { height: 80px; }
+      .score-panel { padding: 6px 10px; }
+      .score-value { font-size: 20px; }
+      .modal-backdrop { padding: 8px; }
+      .frost-modal { padding: 9px 14px; gap: 5px; width: min(560px, 95vw); }
+      .game-title { font-size: 22px; }
+      .subtitle { display: none; }
+      .streak-strip { padding: 4px 8px; gap: 2px; }
+      .streak-goal-text { font-size: 11px; }
+      .hat-picker { padding: 5px 8px 6px; gap: 4px; }
+      .hat-picker-title { font-size: 11px; }
+      .cta-btn { min-height: 44px; font-size: 17px; padding: 6px 14px; max-width: none; }
+      .secondary-row { max-width: none; gap: 6px; }
+      .badges-btn { min-height: 44px; font-size: 12px; padding: 6px 10px; }
+      .webcam-btn { min-height: 44px; font-size: 12px; padding: 6px 10px; max-width: none; }
+      .controls-hint { display: none; }
+      .hat-btn { min-height: 52px; padding: 3px 4px; }
+      .hat-icon { width: 22px; height: 18px; }
+      .hat-name { font-size: 10px; }
+      .hat-status { font-size: 9px; }
+      .badges-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* Level Progress HUD Bar (top-center) */
+    .level-hud-bar {
+      width: 100%;
+      max-width: 360px;
+      padding: 6px 12px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .level-hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.45px;
+      color: #0b3b66;
+    }
+
+    .level-hud-name {
+      color: #0284c7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .level-hud-time {
+      color: #0f3d5e;
+      white-space: nowrap;
+    }
+
+    .level-progress-track {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(12, 45, 72, 0.88);
+      border: 2px solid #0b3b66;
+      overflow: hidden;
+    }
+
+    .level-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 65%, #fde047 100%);
+      transition: width 0.1s linear;
+    }
+
+    /* Balance track tight-window danger masks for high levels */
+    .balance-limit-mask {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(15, 23, 42, 0.58);
+      pointer-events: none;
+      transition: width 0.25s ease;
+    }
+    .balance-limit-mask.left { left: 0; border-right: 2px solid #fef08a; border-radius: 999px 0 0 999px; }
+    .balance-limit-mask.right { right: 0; border-left: 2px solid #fef08a; border-radius: 0 999px 999px 0; }
+
+    /* Mode Switcher & Current Level Card on Title Screen */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      width: 100%;
+      background: rgba(11, 59, 102, 0.12);
+      border: 2px solid rgba(11, 59, 102, 0.35);
+      border-radius: 14px;
+      padding: 4px;
+    }
+
+    .mode-pill-btn {
+      min-height: 36px;
+      padding: 5px 6px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      background: transparent;
+      color: #0b3b66;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      white-space: normal;
+      line-height: 1.08;
+    }
+
+    .mode-pill-btn.active {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+      border-color: #0b3b66;
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .mode-pill-btn.blizzard-mode.active {
+      background: linear-gradient(180deg, #6366f1 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border-color: #0b2545;
+      box-shadow: 0 2px 0 #0b2545, 0 0 10px rgba(99, 102, 241, 0.45);
+    }
+
+    .mode-pill-btn.daily-mode.active {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      color: #ffffff;
+      border-color: #78350f;
+      box-shadow: 0 2px 0 #78350f, 0 0 10px rgba(245, 158, 11, 0.45);
+    }
+
+    /* Daily Chill Challenge Card & Daily Leaderboard */
+    .daily-card {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(254, 249, 195, 0.94) 0%, rgba(224, 242, 254, 0.96) 100%);
+      border: 3px solid #92400e;
+      border-radius: 14px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    .daily-card.hidden {
+      display: none;
+    }
+
+    .daily-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .daily-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.45px;
+      color: #92400e;
+    }
+
+    .daily-seed-tag {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #0b3b66;
+      color: #fef08a;
+    }
+
+    .daily-mod-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid #f59e0b;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0b2545;
+    }
+
+    .daily-mod-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      color: #b45309;
+      white-space: nowrap;
+    }
+
+    .daily-lb-row {
+      display: grid;
+      grid-template-columns: 26px 1fr auto auto;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.84);
+      border: 2px solid #fcd34d;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0b2545;
+    }
+
+    .daily-lb-row.is-player {
+      background: linear-gradient(90deg, #fef08a 0%, #fde047 100%);
+      border-color: #92400e;
+      box-shadow: 0 2px 0 #92400e;
+    }
+
+    .daily-lb-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Compact Soundpack Selector & Viral Meme Filter Bar on Title Screen */
+    .fun-settings-bar {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.76);
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .fun-settings-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.45px;
+      color: #0e5a8a;
+    }
+
+    .soundpack-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      width: 100%;
+    }
+
+    .soundpack-btn {
+      min-height: 36px;
+      padding: 4px 5px;
+      border-radius: 10px;
+      border: 2.5px solid #0b3b66;
+      background: #f0f9ff;
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 2px 0 #0b3b66;
+      transition: transform 0.08s ease;
+    }
+
+    .soundpack-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0 0 #0b3b66;
+    }
+
+    .soundpack-btn.active {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+    }
+
+    .meme-toggle-pill {
+      min-height: 28px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 2px solid #0b3b66;
+      background: #e2e8f0;
+      color: #334155;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #0b3b66;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .meme-toggle-pill.active {
+      background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+      color: #ffffff;
+      border-color: #831843;
+      box-shadow: 0 2px 0 #831843;
+    }
+
+    /* Endless Blizzard Mode Preview & High Score Leaderboard */
+    .blizzard-card {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(224, 231, 255, 0.94) 0%, rgba(224, 242, 254, 0.96) 100%);
+      border: 3px solid #1e3a8a;
+      border-radius: 14px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+      box-shadow: 0 3px 0 #1e3a8a;
+    }
+
+    .blizzard-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .blizzard-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.45px;
+      color: #3730a3;
+    }
+
+    .blizzard-tag {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1d4ed8;
+      color: #e0f2fe;
+    }
+
+    .blizzard-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e3a8a;
+      line-height: 1.25;
+    }
+
+    .blizzard-lb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .blizzard-lb-row {
+      display: grid;
+      grid-template-columns: 28px 1fr auto auto;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.84);
+      border: 2px solid #93c5fd;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0b2545;
+    }
+
+    .blizzard-lb-row.is-current {
+      background: linear-gradient(90deg, #fef9c3 0%, #fde047 100%);
+      border-color: #92400e;
+      box-shadow: 0 2px 0 #92400e;
+    }
+
+    .blizzard-lb-rank {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #1d4ed8;
+    }
+
+    .blizzard-lb-score {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #0b2545;
+    }
+
+    .blizzard-lb-time {
+      font-size: 11px;
+      color: #0369a1;
+      font-weight: 700;
+    }
+
+    .blizzard-lb-hat {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(29, 78, 216, 0.12);
+      color: #1e3a8a;
+      white-space: nowrap;
+    }
+
+    .blizzard-lb-empty {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      text-align: center;
+      padding: 5px 6px;
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 9px;
+      border: 1.5px dashed #93c5fd;
+    }
+
+    /* Frost Crystal Shake-Off Bonus Mini-Game HUD */
+    .frost-shake-hud {
+      position: fixed;
+      left: 50%;
+      bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
+      transform: translateX(-50%);
+      z-index: 16;
+      pointer-events: none;
+      width: min(360px, 88vw);
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: linear-gradient(170deg, rgba(11, 45, 78, 0.92) 0%, rgba(14, 116, 144, 0.92) 100%);
+      border: 3px solid #fde047;
+      box-shadow: 0 5px 0 #0b2545, 0 0 26px rgba(56, 232, 255, 0.72);
+      color: #ffffff;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      animation: frost-shake-pulse 0.36s ease-in-out infinite alternate;
+    }
+
+    @keyframes frost-shake-pulse {
+      0% { transform: translateX(-50%) scale(1.0); }
+      100% { transform: translateX(-50%) scale(1.03); }
+    }
+
+    .frost-shake-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.7px;
+      color: #fef08a;
+      text-shadow: 0 2px 0 #0b2545;
+      line-height: 1.05;
+    }
+
+    .frost-shake-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #e0f7ff;
+    }
+
+    .frost-shake-track {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid #7dd3fc;
+      overflow: hidden;
+    }
+
+    .frost-shake-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8 0%, #fde047 65%, #f97316 100%);
+      transition: width 0.06s linear;
+    }
+
+    .frost-shake-pips {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin: 1px 0;
+    }
+
+    .frost-pip {
+      width: 24px;
+      height: 16px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #e0f7ff 0%, #38bdf8 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(56, 232, 255, 0.75);
+      transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
+    }
+
+    .frost-pip.target {
+      border-color: #fde047;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.95);
+      transform: scale(1.16);
+    }
+
+    .frost-pip.shattered {
+      background: rgba(15, 23, 42, 0.45);
+      border-color: rgba(148, 163, 184, 0.45);
+      box-shadow: none;
+      opacity: 0.35;
+      transform: scale(0.8);
+    }
+
+    .frost-shake-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: #bae6fd;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Slow-Motion Instant Replay Broadcast HUD Badge */
+    .replay-hud {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+      transform: translateX(-50%);
+      z-index: 24;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: min(370px, 90vw);
+      padding: 9px 14px;
+      border-radius: 16px;
+      background: linear-gradient(170deg, rgba(11, 25, 48, 0.92) 0%, rgba(12, 54, 92, 0.92) 100%);
+      border: 3px solid #fde047;
+      box-shadow: 0 5px 0 #0b2545, 0 0 24px rgba(253, 224, 71, 0.45);
+      color: #ffffff;
+    }
+
+    .replay-hud.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .replay-hud-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .replay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.7px;
+      color: #fef08a;
+    }
+
+    .replay-speed-chip {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+    }
+
+    .replay-track {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .replay-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #fde047 100%);
+    }
+
+    .replay-shatter-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+    }
+
+    .replay-close-btn {
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: 10px;
+      border: 2.5px solid #0b2545;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #0b2545;
+    }
+
+    .replay-close-btn.hidden {
+      display: none;
+    }
+
+    .replay-watch-btn {
+      width: 100%;
+      max-width: 340px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 3px solid #0b3b66;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0b3b66;
+    }
+
+    .replay-watch-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .reward-ad-btn {
+      width: 100%;
+      max-width: 340px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 3px solid #0b3b66;
+      background: linear-gradient(180deg, #a7f3d0 0%, #10b981 100%);
+      color: #06281e;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0b3b66;
+    }
+
+    .reward-ad-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0b3b66;
+    }
+
+    .reward-ad-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .reward-ad-btn.hidden,
+    .ad-notice-text.hidden {
+      display: none;
+    }
+
+    .ad-notice-text {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0e5a8a;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .level-preview-card {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(224, 242, 254, 0.86) 0%, rgba(244, 252, 255, 0.94) 100%);
+      border: 2px solid rgba(11, 59, 102, 0.78);
+      border-radius: 15px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 3px 0 rgba(11, 59, 102, 0.8);
+    }
+
+    .level-preview-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .level-preview-top-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .level-preview-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: #0284c7;
+    }
+
+    .diff-pips {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #0284c7;
+    }
+
+    .level-preview-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      color: #0b2545;
+      line-height: 1.15;
+    }
+
+    .level-preview-sub {
+      font-size: 12px;
+      font-weight: 700;
+      color: #164e63;
+    }
+
+    .level-select-open-btn {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 7px 13px;
+      border-radius: 12px;
+      border: 2px solid rgba(11, 59, 102, 0.85);
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 0 rgba(11, 59, 102, 0.85);
+    }
+
+    .level-select-open-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(11, 59, 102, 0.85);
+    }
+
+    /* 60-Level Select Modal */
+    .levels-modal-card {
+      width: min(620px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      background: linear-gradient(170deg, rgba(248, 254, 255, 0.94) 0%, rgba(209, 240, 255, 0.91) 100%);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 2.5px solid rgba(11, 59, 102, 0.84);
+      border-radius: 24px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.95), 0 6px 0 rgba(11, 59, 102, 0.86), 0 24px 48px rgba(7, 41, 77, 0.38);
+    }
+
+    .campaign-mastery-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .campaign-mastery-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      color: #0b3b66;
+    }
+
+    .campaign-mastery-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(11, 59, 102, 0.14);
+      overflow: hidden;
+    }
+
+    .campaign-mastery-fill {
+      height: 100%;
+      width: 2%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #34d399, #a855f7);
+      transition: width 0.25s ease;
+    }
+
+    .chapter-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .chapter-tab-btn {
+      min-height: 40px;
+      padding: 6px 8px;
+      border-radius: 11px;
+      border: 2px solid rgba(11, 59, 102, 0.75);
+      background: rgba(240, 249, 255, 0.9);
+      color: #0b3b66;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(11, 59, 102, 0.78);
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .chapter-tab-btn.active {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff;
+      border-color: #0b3b66;
+    }
+
+    .chapter-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1.5px solid #7dd3fc;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #0b3b66;
+    }
+
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .level-cell-btn {
+      position: relative;
+      min-height: 68px;
+      padding: 6px 4px;
+      border-radius: 13px;
+      border: 2px solid rgba(11, 59, 102, 0.8);
+      background: rgba(255, 255, 255, 0.94);
+      color: #0b2545;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 3px 0 rgba(11, 59, 102, 0.8);
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .level-cell-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(11, 59, 102, 0.8);
+    }
+
+    .level-cell-btn.boss:not(.locked) {
+      border-color: #b45309;
+      box-shadow: 0 3px 0 #92400e, 0 0 12px rgba(245, 158, 11, 0.25);
+    }
+
+    .level-cell-boss-tag {
+      position: absolute;
+      top: -7px;
+      right: -5px;
+      font-size: 12px;
+      line-height: 1;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+    }
+
+    .level-cell-btn.current {
+      background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+      border-color: #92400e;
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    .level-cell-btn.cleared {
+      background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+      border-color: #166534;
+      box-shadow: 0 3px 0 #166534;
+    }
+
+    .level-cell-btn.locked {
+      background: rgba(226, 232, 240, 0.82);
+      border-color: #94a3b8;
+      color: #64748b;
+      box-shadow: 0 2px 0 #94a3b8;
+      cursor: not-allowed;
+      opacity: 0.78;
+    }
+
+    .level-cell-num {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .level-cell-stars {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #d97706;
+    }
+
+    .level-cell-btn.locked .level-cell-stars {
+      color: #64748b;
+    }
+
+    .lc-next-preview {
+      width: 100%;
+      max-width: 360px;
+      padding: 8px 12px;
+      border-radius: 13px;
+      background: rgba(224, 242, 254, 0.84);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: center;
+    }
+
+    .lc-next-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      color: #0284c7;
+    }
+
+    .lc-next-detail {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0b2545;
+    }
+
+    /* Level Complete Celebration Modal */
+    .star-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 38px;
+      line-height: 1;
+      text-shadow: 0 3px 0 #0b3b66;
+    }
+
+    .star-icon {
+      color: #cbd5e1;
+      transition: transform 0.25s ease, color 0.25s ease;
+    }
+
+    .star-icon.earned {
+      color: #facc15;
+      transform: scale(1.14);
+      filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.55));
+    }
+
+    .lc-btn-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .lc-secondary-btn {
+      flex: 1;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 2.5px solid #0b3b66;
+      background: #e0f2fe;
+      color: #0b3b66;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0b3b66;
+    }
+
+    .lc-secondary-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0b3b66;
+    }
+
+    @media (max-width: 520px) {
+      .levels-grid { grid-template-columns: repeat(4, 1fr); }
+      .chapter-tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-height: 440px) {
+      .level-preview-card { padding: 5px 9px; }
+      .level-preview-title { font-size: 13px; }
+      .level-preview-sub { display: none; }
+      .mode-pill-btn { min-height: 32px; font-size: 11px; padding: 4px 6px; }
+      .level-hud-bar { padding: 4px 9px 5px; }
+      .level-hud-top { font-size: 11px; }
+    }
+
+    /* Penguin Raid Alert Pill */
+    .alert-pill.raid {
+      background: linear-gradient(90deg, #9333ea 0%, #f97316 100%);
+      border-color: #fde047;
+      box-shadow: 0 3px 0 #0b2545, 0 0 22px rgba(249, 115, 22, 0.78);
+      animation: wind-telegraph-pulse 0.36s ease-in-out infinite alternate;
+    }
+
+    /* Scrolling Twitch/TikTok-Style Live Stream Chat Overlay */
+    .live-chat-panel {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: min(276px, 40vw);
+      z-index: 12;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .live-chat-panel.hidden {
+      display: none;
+    }
+
+    .live-chat-head {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(8, 24, 46, 0.78);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      color: #e0f7ff;
+      box-shadow: 0 4px 12px rgba(4, 15, 32, 0.28);
+    }
+
+    .live-chat-head-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .live-chat-hide-btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #e0f7ff;
+      border-radius: 999px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10px;
+      padding: 2px 7px;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .live-chat-hide-btn:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .live-chat-feed {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 5px;
+      max-height: 215px;
+      overflow: hidden;
+      padding: 8px 6px 4px 2px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.78) 22%, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.78) 22%, #000 100%);
+    }
+
+    .live-chat-msg {
+      align-self: flex-start;
+      max-width: 100%;
+      padding: 5px 9px;
+      border-radius: 12px;
+      background: rgba(7, 22, 42, 0.74);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+      line-height: 1.24;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 3px 10px rgba(4, 14, 30, 0.24);
+      word-wrap: break-word;
+      animation: chat-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .live-chat-msg.highlight {
+      background: rgba(18, 42, 78, 0.86);
+      border-color: rgba(250, 204, 21, 0.62);
+      box-shadow: 0 3px 14px rgba(56, 189, 248, 0.28);
+    }
+
+    .live-chat-author {
+      font-family: 'LilitaOne', sans-serif;
+      letter-spacing: 0.3px;
+      font-size: 11.5px;
+      line-height: 1.15;
+    }
+
+    .live-chat-text {
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    @keyframes chat-pop-in {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (pointer: coarse), (max-width: 720px) {
+      .live-chat-panel {
+        bottom: max(86px, calc(env(safe-area-inset-bottom) + 76px));
+        width: min(232px, 54vw);
+      }
+      .live-chat-feed {
+        max-height: 146px;
+      }
+      .live-chat-msg {
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .live-chat-panel {
+        bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+        width: min(210px, 34vw);
+      }
+      .live-chat-feed {
+        max-height: 98px;
+      }
+      .live-chat-msg {
+        font-size: 11px;
+        padding: 3px 7px;
+      }
+    }
+
+    /* Controls Sensitivity & Deadzone Settings Modal */
+    .controls-modal-card {
+      width: min(440px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: linear-gradient(170deg, rgba(248, 254, 255, 0.94) 0%, rgba(210, 240, 255, 0.9) 100%);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 2.5px solid rgba(11, 59, 102, 0.88);
+      border-radius: 22px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.96),
+        0 6px 0 rgba(11, 59, 102, 0.86),
+        0 20px 44px rgba(7, 35, 68, 0.36);
+    }
+
+    .slider-card {
+      background: rgba(255, 255, 255, 0.78);
+      border: 2px solid #7dd3fc;
+      border-radius: 15px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #0b3b66;
+    }
+
+    .slider-val-pill {
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      min-width: 54px;
+      text-align: center;
+    }
+
+    .slider-desc {
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.3;
+    }
+
+    .frost-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #bae6fd 0%, #38bdf8 50%, #0284c7 100%);
+      border: 2px solid #0b3b66;
+      outline: none;
+      cursor: pointer;
+      margin: 6px 0;
+    }
+
+    .frost-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #0b3b66;
+      box-shadow: 0 3px 0 #0b3b66;
+      cursor: pointer;
+    }
+
+    .frost-range::-moz-range-thumb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #0b3b66;
+      box-shadow: 0 3px 0 #0b3b66;
+      cursor: pointer;
+    }
+
+    .steer-preview-wrap {
+      background: rgba(11, 45, 78, 0.85);
+      border: 2px solid #0b3b66;
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .steer-preview-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      color: #bae6fd;
+    }
+
+    .steer-preview-track {
+      position: relative;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .steer-preview-deadzone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(250, 204, 21, 0.34);
+      border-left: 2px dashed #fde047;
+      border-right: 2px dashed #fde047;
+    }
+
+    .steer-preview-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+    }
+
+    .controls-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      color: #0b3b66;
+    }
+
+    .controls-footer-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Ice Crystals Currency & Hat Shop Strip */
+    .crystal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      border: 2px solid #0b3b66;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 2.5px 0 #0b3b66, inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      white-space: nowrap;
+    }
+
+    .hat-shop-strip {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.76);
+      border: 2px solid #7dd3fc;
+      border-radius: 14px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hat-shop-current {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .hat-shop-current-icon {
+      width: 38px;
+      height: 30px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #e0f2fe;
+      border: 2px solid #0b3b66;
+      border-radius: 10px;
+      padding: 2px;
+    }
+
+    .hat-shop-current-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hat-shop-current-eyebrow {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      color: #0e5a8a;
+    }
+
+    .hat-shop-current-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13.5px;
+      color: #0b2545;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hat-shop-strip-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .hat-shop-open-btn {
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      border: 2.5px solid #92400e;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #451a03;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #92400e;
+      transition: transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .hat-shop-open-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #92400e;
+    }
+
+    .crystal-reward-banner {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(14, 165, 233, 0.16) 0%, rgba(56, 189, 248, 0.24) 100%);
+      border: 2px solid #0284c7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .crystal-reward-banner.hidden {
+      display: none;
+    }
+
+    .crystal-reward-main {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #0369a1;
+      white-space: nowrap;
+    }
+
+    .crystal-reward-detail {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0b3b66;
+      text-align: right;
+    }
+
+    /* Frosted-Glass Hat Shop Modal */
+    .hat-shop-modal-card {
+      width: min(540px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: linear-gradient(170deg, rgba(248, 254, 255, 0.94) 0%, rgba(208, 239, 255, 0.90) 100%);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 2.5px solid rgba(11, 59, 102, 0.88);
+      border-radius: 22px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.96),
+        0 6px 0 rgba(11, 59, 102, 0.86),
+        0 20px 44px rgba(7, 35, 68, 0.36);
+    }
+
+    .hat-shop-head-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hat-shop-sub {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #164e63;
+      text-align: left;
+    }
+
+    .hat-shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    @media (max-width: 460px) {
+      .hat-shop-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hat-shop-card {
+      background: rgba(255, 255, 255, 0.82);
+      border: 2.5px solid #7dd3fc;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 3px 0 rgba(11, 59, 102, 0.18);
+      transition: transform 0.12s ease, border-color 0.14s ease;
+    }
+
+    .hat-shop-card.equipped {
+      background: linear-gradient(180deg, #fefce8 0%, #fef08a 100%);
+      border-color: #d97706;
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    .hat-shop-card-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .hat-shop-icon-box {
+      width: 52px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: #e0f2fe;
+      border: 2px solid #0b3b66;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+
+    .hat-shop-icon-box .hat-icon {
+      width: 42px;
+      height: 32px;
+    }
+
+    .hat-shop-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .hat-shop-card-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      color: #0b2545;
+      line-height: 1.1;
+    }
+
+    .hat-shop-card-desc {
+      font-size: 11.5px;
+      line-height: 1.25;
+      color: #334155;
+    }
+
+    .hat-shop-action-btn {
+      width: 100%;
+      min-height: 40px;
+      padding: 7px 10px;
+      border-radius: 11px;
+      border: 2.5px solid #0b3b66;
+      background: #e0f2fe;
+      color: #0b3b66;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0b3b66;
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .hat-shop-action-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0b3b66;
+    }
+
+    .hat-shop-action-btn.equipped {
+      background: #92400e;
+      border-color: #451a03;
+      color: #ffffff;
+      box-shadow: 0 2px 0 #451a03;
+      cursor: default;
+    }
+
+    .hat-shop-action-btn.affordable {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border-color: #14532d;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #14532d;
+    }
+
+    .hat-shop-action-btn.locked {
+      background: #e2e8f0;
+      border-color: #64748b;
+      color: #475569;
+      box-shadow: 0 2px 0 #64748b;
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+
+    /* Viral Meme Soundboard HUD Bar */
+    .meme-soundboard {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 13;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      pointer-events: none;
+      transition: transform 0.16s ease, opacity 0.18s ease;
+    }
+
+    .meme-soundboard.hidden {
+      display: none;
+    }
+
+    .meme-soundboard.shake {
+      animation: sb-shake 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    @keyframes sb-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-4px, -2px) rotate(-1.5deg); }
+      45% { transform: translate(4px, 1px) rotate(1.5deg); }
+      70% { transform: translate(-3px, 1px) rotate(-0.8deg); }
+    }
+
+    .soundboard-clutch-badge {
+      display: none;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+      border: 2.5px solid #fef08a;
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 3px 0 #78350f, 0 0 18px rgba(251, 191, 36, 0.85);
+      animation: sb-clutch-pulse 0.45s ease-in-out infinite alternate;
+    }
+
+    .meme-soundboard.clutch-ready .soundboard-clutch-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    @keyframes sb-clutch-pulse {
+      0% { transform: translateY(0) scale(1); }
+      100% { transform: translateY(-3px) scale(1.06); }
+    }
+
+    .soundboard-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, rgba(11, 45, 78, 0.82) 0%, rgba(15, 23, 42, 0.86) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2.5px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 4px 0 rgba(7, 29, 58, 0.88), 0 10px 24px rgba(4, 14, 30, 0.34);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .meme-soundboard.clutch-ready .soundboard-bar {
+      border-color: #fde047;
+      box-shadow: 0 4px 0 #78350f, 0 0 24px rgba(250, 204, 21, 0.78);
+    }
+
+    .meme-sb-btn {
+      position: relative;
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 2.5px solid #0b2545;
+      background: linear-gradient(180deg, #f8fafc 0%, #e0f2fe 100%);
+      color: #0b2545;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 12.5px;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 0 #0b2545;
+      transition: transform 0.08s ease, background 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .meme-sb-btn:hover {
+      background: linear-gradient(180deg, #ffffff 0%, #bae6fd 100%);
+    }
+
+    .meme-sb-btn:active,
+    .meme-sb-btn.pop {
+      transform: translateY(2px) scale(1.08);
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+      color: #451a03;
+      border-color: #78350f;
+      box-shadow: 0 1px 0 #78350f, 0 0 14px rgba(250, 204, 21, 0.85);
+    }
+
+    .meme-sb-key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: #0b3b66;
+      color: #e0f7ff;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    @media (pointer: coarse), (max-width: 720px) {
+      .meme-soundboard {
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
+      }
+      .meme-sb-key {
+        display: none;
+      }
+      .meme-sb-btn {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .meme-soundboard {
+        bottom: max(70px, calc(env(safe-area-inset-bottom) + 62px));
+      }
+      .soundboard-bar {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .meme-sb-btn {
+        min-height: 36px;
+        padding: 4px 7px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="wind-edge-left" class="wind-edge left"></div>
+  <div id="wind-edge-right" class="wind-edge right"></div>
+  <canvas id="frost-overlay-canvas"></canvas>
+
+  <div id="ui-layer">
+    <div id="hud-top" class="hud-top hidden">
+      <!-- Top-left: Score & Ice Integrity -->
+      <div class="frost-plate score-panel">
+        <div class="score-row">
+          <span class="score-label">SCORE</span>
+          <span id="hud-score" class="score-value">0</span>
+        </div>
+        <div class="best-row">
+          <span>BEST <span id="hud-best">0</span></span>
+          <span id="hud-mult" class="mult-badge">x1</span>
+        </div>
+        <div class="integrity-wrap">
+          <div class="integrity-head">
+            <span>ICE SHEET</span>
+            <span id="hud-integrity-pct">100%</span>
+          </div>
+          <div class="integrity-track">
+            <div id="hud-integrity-fill" class="integrity-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-center: Level Progress + Balance Tilt Meter + Directional Wind Indicator -->
+      <div class="balance-center">
+        <div id="hud-level-bar" class="frost-plate level-hud-bar">
+          <div class="level-hud-top">
+            <span id="hud-level-label">LEVEL 1 / 60</span>
+            <span id="hud-level-name" class="level-hud-name">First Footing</span>
+            <span id="hud-level-time" class="level-hud-time">0.0 / 14s</span>
+          </div>
+          <div id="hud-level-track" class="level-progress-track">
+            <div id="hud-level-fill" class="level-progress-fill"></div>
+          </div>
+        </div>
+        <div class="frost-plate balance-plate">
+          <div class="balance-header">
+            <span>◀ LEFT</span>
+            <span>BALANCE</span>
+            <span>RIGHT ▶</span>
+          </div>
+          <div class="balance-track">
+            <div id="balance-limit-left" class="balance-limit-mask left"></div>
+            <div id="balance-limit-right" class="balance-limit-mask right"></div>
+            <div class="balance-center-tick"></div>
+            <div id="balance-needle" class="balance-needle"></div>
+          </div>
+        </div>
+        <div id="hud-wind-bar" class="wind-bar phase-calm">
+          <span id="hud-wind-arrow" class="wind-arrow">•</span>
+          <span id="hud-wind-text" class="wind-bar-text">WIND CALM</span>
+          <div class="wind-bar-track">
+            <div id="hud-wind-fill" class="wind-bar-fill"></div>
+          </div>
+        </div>
+        <div id="hud-alert" class="alert-pill">CRACK!!</div>
+      </div>
+
+      <!-- Top-right: LIVE Reaction Cam + Toggles -->
+      <div class="right-column">
+        <div id="reaction-cam-card" class="frost-plate reaction-cam-card">
+          <div class="cam-topbar">
+            <span class="live-badge"><span class="live-dot"></span><span id="cam-live-label">LIVE CAM</span></span>
+            <span id="hud-viewers">1.2K</span>
+          </div>
+          <canvas id="reaction-canvas" width="220" height="142"></canvas>
+          <div id="cam-caption" class="cam-caption">CHILLIN'</div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-hud-controls" class="mini-btn" type="button" title="Tilt Sensitivity &amp; Deadzone">⚙ TUNE</button>
+          <button id="btn-hud-chat" class="mini-btn active" type="button" title="Toggle Live Stream Chat">CHAT ON</button>
+          <button id="btn-hud-quality" class="mini-btn quality-ultra" type="button" title="Toggle 3D Graphics Quality">8K</button>
+          <button id="btn-hud-meme" class="mini-btn active" type="button" title="Toggle Viral Meme Filters">MEME ON</button>
+          <button id="btn-hud-webcam" class="mini-btn" type="button">CAM OFF</button>
+          <button id="btn-hud-voice" class="mini-btn active" type="button" title="Toggle Voice Taunts">VOICE ON</button>
+          <button id="btn-hud-mute" class="mini-btn" type="button">SOUND ON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Touch Lean Buttons (shown on coarse pointer / mobile) -->
+    <div id="touch-controls" class="touch-controls">
+      <button id="btn-lean-left" class="lean-btn" type="button">◀ LEAN</button>
+      <button id="btn-lean-right" class="lean-btn" type="button">LEAN ▶</button>
+    </div>
+  </div>
+
+  <!-- Scrolling Twitch/TikTok-Style Live Stream Chat Overlay -->
+  <aside id="live-chat-panel" class="live-chat-panel hidden" aria-label="Live Stream Chat" aria-live="polite">
+    <div class="live-chat-head">
+      <span class="live-chat-head-left"><span class="live-dot"></span>LIVE CHAT</span>
+      <button id="btn-chat-hide" class="live-chat-hide-btn" type="button" title="Hide Live Chat">HIDE</button>
+    </div>
+    <div id="live-chat-feed" class="live-chat-feed"></div>
+  </aside>
+
+  <!-- Viral Meme Soundboard HUD Bar (keys 1, 2, 3) -->
+  <div id="meme-soundboard" class="meme-soundboard hidden" aria-label="Viral Meme Soundboard">
+    <div id="soundboard-clutch-badge" class="soundboard-clutch-badge">🔥 CLUTCH SAVE! DROP A MEME!</div>
+    <div class="soundboard-bar">
+      <button id="btn-meme-airhorn" class="meme-sb-btn" type="button" title="Airhorn (Key 1)">
+        <span class="meme-sb-key">1</span>📣 AIRHORN
+      </button>
+      <button id="btn-meme-bruh" class="meme-sb-btn" type="button" title="Bruh (Key 2)">
+        <span class="meme-sb-key">2</span>💀 BRUH
+      </button>
+      <button id="btn-meme-vineboom" class="meme-sb-btn" type="button" title="Vine Boom (Key 3)">
+        <span class="meme-sb-key">3</span>💥 VINE BOOM
+      </button>
+    </div>
+  </div>
+
+  <!-- Frost Crystal Shake-Off Bonus Mini-Game HUD -->
+  <div id="frost-shake-hud" class="frost-shake-hud hidden" role="status" aria-live="polite">
+    <div class="frost-shake-title">❄ FROST SHAKE-OFF! ❄</div>
+    <div id="frost-shake-pips" class="frost-shake-pips" aria-hidden="true">
+      <span class="frost-pip"></span>
+      <span class="frost-pip"></span>
+      <span class="frost-pip"></span>
+      <span class="frost-pip"></span>
+      <span class="frost-pip"></span>
+      <span class="frost-pip target"></span>
+    </div>
+    <div class="frost-shake-meta">
+      <span id="frost-shake-count">CRYSTALS: 6 LEFT</span>
+      <span id="frost-shake-time">6.5s</span>
+    </div>
+    <div class="frost-shake-track">
+      <div id="frost-shake-fill" class="frost-shake-fill"></div>
+    </div>
+    <div id="frost-shake-hint" class="frost-shake-hint">SHAKE HEAD, TAP A/D, SPACE, OR SWIPE FAST!</div>
+  </div>
+
+  <!-- Slow-Motion Instant Replay Broadcast HUD -->
+  <div id="replay-hud" class="replay-hud hidden" role="status" aria-live="polite">
+    <div class="replay-hud-top">
+      <span class="replay-badge"><span class="live-dot"></span>INSTANT REPLAY</span>
+      <span class="replay-speed-chip">0.35x SLOW-MO</span>
+      <button id="btn-replay-close" class="replay-close-btn hidden" type="button">RESULTS ✕</button>
+    </div>
+    <div class="replay-track">
+      <div id="replay-fill" class="replay-fill"></div>
+      <div id="replay-shatter-tick" class="replay-shatter-tick" style="left: 72%;"></div>
+    </div>
+  </div>
+
+  <!-- Mid-run & Game Over Achievement / Daily Challenge Toast -->
+  <div id="achievement-toast" class="achievement-toast" role="status" aria-live="polite">
+    <div id="toast-eyebrow" class="toast-eyebrow">BADGE UNLOCKED!</div>
+    <div id="toast-title" class="toast-title">Icicle Gale Master</div>
+    <div id="toast-detail" class="toast-detail">Survived an Extreme Windstorm!</div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <button id="btn-title-quality" class="quality-corner-btn active" type="button" title="Toggle 3D Graphics Quality">3D: ULTRA 8K</button>
+    <div class="frost-modal">
+      <h1 class="game-title">FROSTY FACE TILT</h1>
+      <p class="subtitle">
+        Conquer 60 arctic levels, play Endless, brave the Blizzard, or beat today's Daily Chill seed!
+      </p>
+      <div class="mode-switch" role="tablist" aria-label="Game Mode">
+        <button id="btn-mode-levels" class="mode-pill-btn active" type="button">60 LEVELS</button>
+        <button id="btn-mode-endless" class="mode-pill-btn" type="button">ENDLESS ARCADE</button>
+        <button id="btn-mode-blizzard" class="mode-pill-btn blizzard-mode" type="button">ENDLESS BLIZZARD</button>
+        <button id="btn-mode-daily" class="mode-pill-btn daily-mode" type="button">DAILY CHILL</button>
+      </div>
+      <div id="title-level-card" class="level-preview-card">
+        <div class="level-preview-meta">
+          <div class="level-preview-top-row">
+            <span id="title-level-eyebrow" class="level-preview-eyebrow">CHAPTER 1 · SUNLIT GLACIER COVE</span>
+            <span id="title-level-diff" class="diff-pips" aria-label="Difficulty">❄</span>
+          </div>
+          <span id="title-level-name" class="level-preview-title">LEVEL 1 — First Footing</span>
+          <span id="title-level-goal" class="level-preview-sub">Goal: Survive 14s · Gentle Breeze (36%) · Unlocked: 1/60</span>
+        </div>
+        <button id="btn-open-levels" class="level-select-open-btn" type="button">60 LEVELS</button>
+      </div>
+      <div id="title-blizzard-card" class="blizzard-card hidden">
+        <div class="blizzard-card-head">
+          <span class="blizzard-eyebrow">❄ ENDLESS BLIZZARD LEADERBOARD</span>
+          <span class="blizzard-tag">SHRINKING FLOE</span>
+        </div>
+        <div class="blizzard-sub">Ramping windstorms &amp; shrinking ice floe! Outlast the gale for top scores.</div>
+        <div id="title-blizzard-lb-list" class="blizzard-lb-list"></div>
+      </div>
+      <div id="title-daily-card" class="daily-card hidden">
+        <div class="daily-card-head">
+          <span id="title-daily-eyebrow" class="daily-eyebrow">☀ DAILY CHILL CHALLENGE</span>
+          <span id="title-daily-seed" class="daily-seed-tag">2026-12-24 · #0000</span>
+        </div>
+        <div class="daily-mod-banner">
+          <span id="title-daily-mod-name" class="daily-mod-name">⚡ HYPER GALES</span>
+          <span id="title-daily-mod-desc">Extreme windstorms hit early &amp; hard!</span>
+        </div>
+        <div id="title-daily-lb-list" class="blizzard-lb-list"></div>
+      </div>
+      <button id="btn-play" class="cta-btn" type="button">PLAY LEVEL 1</button>
+      <div class="fun-settings-bar" aria-label="Soundpack and Viral Meme Filters">
+        <div class="fun-settings-head">
+          <span>SOUNDPACK</span>
+          <button id="btn-title-meme" class="meme-toggle-pill active" type="button" aria-pressed="true">😎 MEME FILTERS: ON</button>
+        </div>
+        <div id="title-soundpack-grid" class="soundpack-grid">
+          <button id="btn-sp-classic" class="soundpack-btn active" type="button" data-soundpack="classic">❄️ Winter</button>
+          <button id="btn-sp-retro8bit" class="soundpack-btn" type="button" data-soundpack="retro8bit">👾 8-Bit</button>
+          <button id="btn-sp-cartoon" class="soundpack-btn" type="button" data-soundpack="cartoon">🎺 Cartoon</button>
+        </div>
+      </div>
+      <div class="streak-strip" aria-label="Daily Streak Challenge">
+        <div class="streak-strip-top">
+          <span id="title-streak-days" class="streak-pill">0 DAY STREAK</span>
+          <span id="title-daily-status" class="daily-status-pill">0/1</span>
+        </div>
+        <div id="title-daily-goal" class="streak-goal-text">Survive an Extreme Windstorm wearing the Frozen Icicle Crown.</div>
+      </div>
+      <div class="hat-shop-strip" aria-label="Explorer Hat and Ice Crystals">
+        <div class="hat-shop-current">
+          <div id="title-hat-icon" class="hat-shop-current-icon"></div>
+          <div class="hat-shop-current-meta">
+            <span class="hat-shop-current-eyebrow">EQUIPPED HAT</span>
+            <span id="title-hat-name" class="hat-shop-current-name">Icicle Crown</span>
+          </div>
+        </div>
+        <div class="hat-shop-strip-right">
+          <span id="title-crystals" class="crystal-pill" title="Ice Crystals">💎 0</span>
+          <button id="btn-title-hat-shop" class="hat-shop-open-btn" type="button">🎩 HAT SHOP</button>
+        </div>
+      </div>
+      <div class="secondary-row">
+        <button id="btn-title-badges" class="badges-btn" type="button">
+          BADGES <span id="title-badge-count" class="badge-count-chip">0/8</span>
+        </button>
+        <button id="btn-title-controls" class="webcam-btn" type="button">⚙ TUNE</button>
+        <button id="btn-title-webcam" class="webcam-btn" type="button" style="flex: 1;">USE FACE TILT</button>
+      </div>
+      <div id="title-webcam-status" class="status-note"></div>
+      <div id="controls-hint" class="controls-hint">
+        Tilt your head with Webcam, or steer with <strong>A / D</strong>, <strong>Arrow Keys</strong>, or <strong>Mouse / Touch Drag</strong>.
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Complete Celebration Overlay -->
+  <div id="levelcomplete-modal" class="modal-backdrop hidden">
+    <div class="frost-modal">
+      <h2 id="lc-headline" class="game-title" style="font-size: 34px;">LEVEL 1 CLEARED!</h2>
+      <div id="lc-stars" class="star-row" aria-label="Star Rating">
+        <span class="star-icon earned">★</span>
+        <span class="star-icon">★</span>
+        <span class="star-icon">★</span>
+      </div>
+      <p id="lc-subtitle" class="subtitle">Penguins are cheering! Ready for the next arctic trial?</p>
+      <div class="gameover-stats">
+        <div class="stat-box">
+          <div class="k">Score</div>
+          <div id="lc-score" class="v">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Time</div>
+          <div id="lc-time" class="v">14.0s</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Ice Left</div>
+          <div id="lc-ice" class="v">100%</div>
+        </div>
+      </div>
+      <div id="lc-crystal-banner" class="crystal-reward-banner hidden">
+        <span id="lc-crystal-earned" class="crystal-reward-main">+10 💎 ICE CRYSTALS</span>
+        <span id="lc-crystal-detail" class="crystal-reward-detail">+10 Level Clear!</span>
+      </div>
+      <div id="lc-next-preview" class="lc-next-preview">
+        <span id="lc-next-eyebrow" class="lc-next-eyebrow">UP NEXT · LEVEL 2</span>
+        <span id="lc-next-detail" class="lc-next-detail">Morning Frost · Gentle Breeze · Survive 14s</span>
+      </div>
+      <button id="btn-next-level" class="cta-btn" type="button">NEXT LEVEL ▶</button>
+      <div class="lc-btn-row">
+        <button id="btn-lc-replay" class="lc-secondary-btn" type="button">REPLAY</button>
+        <button id="btn-lc-levels" class="lc-secondary-btn" type="button">LEVEL SELECT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen Overlay -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="frost-modal">
+      <h2 id="go-headline" class="game-title" style="font-size: 34px;">ICE BATH!</h2>
+      <div id="go-new-best" class="new-best-tag hidden">NEW BEST SCORE!</div>
+      <p id="go-reaction" class="subtitle">The ice floe cracked one too many times!</p>
+      <div class="gameover-stats">
+        <div class="stat-box">
+          <div class="k">Score</div>
+          <div id="go-score" class="v">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Best</div>
+          <div id="go-best" class="v">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">Cracks</div>
+          <div id="go-cracks" class="v">0</div>
+        </div>
+      </div>
+      <div id="go-crystal-banner" class="crystal-reward-banner hidden">
+        <span id="go-crystal-earned" class="crystal-reward-main">+0 💎 ICE CRYSTALS</span>
+        <span id="go-crystal-detail" class="crystal-reward-detail">Score Bonus</span>
+      </div>
+      <div id="go-blizzard-lb" class="blizzard-card hidden">
+        <div class="blizzard-card-head">
+          <span class="blizzard-eyebrow">🏆 ENDLESS BLIZZARD TOP SCORES</span>
+          <span class="blizzard-tag">LOCAL BOARD</span>
+        </div>
+        <div id="go-blizzard-lb-list" class="blizzard-lb-list"></div>
+      </div>
+      <div id="go-daily-lb" class="daily-card hidden">
+        <div class="daily-card-head">
+          <span class="daily-eyebrow">🏆 GLOBAL DAILY LEADERBOARD</span>
+          <span id="go-daily-seed" class="daily-seed-tag">TODAY</span>
+        </div>
+        <div id="go-daily-lb-list" class="blizzard-lb-list"></div>
+      </div>
+      <div class="hat-shop-strip" aria-label="Hat Shop and Ice Crystals">
+        <div class="hat-shop-current">
+          <div id="go-hat-icon" class="hat-shop-current-icon"></div>
+          <div class="hat-shop-current-meta">
+            <span class="hat-shop-current-eyebrow">EQUIPPED HAT</span>
+            <span id="go-hat-name" class="hat-shop-current-name">Icicle Crown</span>
+          </div>
+        </div>
+        <div class="hat-shop-strip-right">
+          <span id="go-crystals" class="crystal-pill" title="Ice Crystals">💎 0</span>
+          <button id="btn-go-hat-shop" class="hat-shop-open-btn" type="button">🎩 HAT SHOP</button>
+        </div>
+      </div>
+      <button id="btn-go-second-wind" class="reward-ad-btn" type="button">📺 SECOND WIND (AD)</button>
+      <div id="go-ad-notice" class="ad-notice-text hidden" role="status" aria-live="polite"></div>
+      <button id="btn-retry" class="cta-btn" type="button">PLAY AGAIN</button>
+      <button id="btn-watch-replay" class="replay-watch-btn" type="button">🎬 WATCH SLOW-MO REPLAY</button>
+      <div class="secondary-row">
+        <button id="btn-go-levels" class="lc-secondary-btn" type="button">60 LEVELS</button>
+        <button id="btn-go-badges" class="badges-btn" type="button">
+          BADGES <span id="go-badge-count" class="badge-count-chip">0/8</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Frosted-Glass Hat Unlock Shop Modal -->
+  <div id="hat-shop-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Hat Unlock Shop">
+    <div class="hat-shop-modal-card">
+      <div class="badges-modal-head">
+        <h2 class="badges-modal-title">🎩 HAT UNLOCK SHOP</h2>
+        <div class="hat-shop-head-right">
+          <span id="shop-crystals" class="crystal-pill">💎 0</span>
+          <button id="btn-hat-shop-close" class="close-x-btn" type="button" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <p class="hat-shop-sub">
+        Spend Ice Crystals earned from scores, new bests &amp; level clears to unlock hilarious wobbling headwear!
+      </p>
+      <button id="btn-shop-free-crystals" class="reward-ad-btn" type="button" style="max-width: none;">📺 +50 💎 FREE CRYSTALS (AD)</button>
+      <div id="shop-ad-notice" class="ad-notice-text hidden" role="status" aria-live="polite"></div>
+      <div id="hat-shop-grid" class="hat-shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- 60-Level Select Modal -->
+  <div id="levels-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Level Select">
+    <div class="levels-modal-card">
+      <div class="badges-modal-head">
+        <h2 class="badges-modal-title">ARCTIC CAMPAIGN · 60 LEVELS</h2>
+        <button id="btn-levels-close" class="close-x-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="campaign-mastery-bar">
+        <div class="campaign-mastery-head">
+          <span id="levels-mastery-text">PROGRESS: 0 / 60 CLEARED</span>
+          <span id="levels-stars-total">★ 0 / 180</span>
+        </div>
+        <div class="campaign-mastery-track">
+          <div id="levels-mastery-fill" class="campaign-mastery-fill"></div>
+        </div>
+      </div>
+      <div id="levels-chapter-tabs" class="chapter-tabs"></div>
+      <div class="chapter-banner">
+        <span id="levels-chapter-title">Chapter 1 · Sunlit Glacier Cove</span>
+        <span id="levels-chapter-tier">EARLY TRIALS</span>
+      </div>
+      <div id="levels-grid" class="levels-grid"></div>
+    </div>
+  </div>
+
+  <!-- Badges & Daily Streak Modal -->
+  <div id="badges-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Badges and Daily Streak">
+    <div class="badges-modal-card">
+      <div class="badges-modal-head">
+        <h2 class="badges-modal-title">BADGES &amp; DAILY STREAK</h2>
+        <button id="btn-badges-close" class="close-x-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="streak-card">
+        <div class="streak-card-top">
+          <div class="streak-big">
+            <span id="modal-streak-count" class="streak-big-num">0</span>
+            <span class="streak-big-label">DAY STREAK</span>
+          </div>
+          <span id="modal-best-streak" class="streak-best-pill">BEST: 0 DAYS</span>
+        </div>
+        <div id="modal-streak-pips" class="streak-pips"></div>
+        <div class="daily-challenge-box">
+          <div id="modal-daily-title" class="daily-ch-title">TODAY'S CHALLENGE</div>
+          <div id="modal-daily-desc" class="daily-ch-desc">Survive 1 Extreme Windstorm.</div>
+          <div class="daily-bar-track">
+            <div id="modal-daily-progress-fill" class="daily-bar-fill"></div>
+          </div>
+          <div id="modal-daily-progress-text" class="daily-bar-text">0 / 1</div>
+        </div>
+      </div>
+
+      <div class="badges-section-head">
+        <span>ACHIEVEMENT BADGES</span>
+        <span id="modal-badges-summary">0 / 8 UNLOCKED</span>
+      </div>
+      <div id="modal-badges-grid" class="badges-grid"></div>
+    </div>
+  </div>
+
+  <!-- Tilt Sensitivity, Deadzone & Stream Chat Settings Modal -->
+  <div id="controls-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Control Settings">
+    <div class="controls-modal-card">
+      <div class="badges-modal-head">
+        <h2 class="badges-modal-title">⚙ TILT &amp; STREAM SETTINGS</h2>
+        <button id="btn-controls-close" class="close-x-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="slider-card">
+        <div class="slider-head">
+          <label for="slider-sensitivity">TILT SENSITIVITY</label>
+          <span id="val-sensitivity" class="slider-val-pill">100%</span>
+        </div>
+        <input id="slider-sensitivity" class="frost-range" type="range" min="0.5" max="2.0" step="0.05" value="1.0" aria-label="Tilt Sensitivity">
+        <div class="slider-desc">Adjusts how fast webcam head-tilt, touch drag, and steering react to movement.</div>
+      </div>
+
+      <div class="slider-card">
+        <div class="slider-head">
+          <label for="slider-deadzone">CENTER DEADZONE</label>
+          <span id="val-deadzone" class="slider-val-pill">6%</span>
+        </div>
+        <input id="slider-deadzone" class="frost-range" type="range" min="0" max="0.25" step="0.01" value="0.06" aria-label="Center Deadzone">
+        <div class="slider-desc">Ignores tiny head or finger jitters near center so your balance stays steady.</div>
+      </div>
+
+      <div class="steer-preview-wrap" aria-hidden="true">
+        <div class="steer-preview-head">
+          <span>◀ LEFT</span>
+          <span>LIVE STEER &amp; DEADZONE PREVIEW</span>
+          <span>RIGHT ▶</span>
+        </div>
+        <div class="steer-preview-track">
+          <div id="steer-preview-deadzone" class="steer-preview-deadzone" style="width: 12%;"></div>
+          <div id="steer-preview-dot" class="steer-preview-dot" style="left: 50%;"></div>
+        </div>
+      </div>
+
+      <div class="controls-toggle-row">
+        <span>💬 LIVE STREAM CHAT OVERLAY</span>
+        <button id="btn-modal-chat-toggle" class="mini-btn active" type="button">CHAT ON</button>
+      </div>
+
+      <div class="controls-footer-row">
+        <button id="btn-controls-reset" class="lc-secondary-btn" type="button">RESET DEFAULTS</button>
+        <button id="btn-controls-done" class="cta-btn" type="button" style="flex: 1.3; min-height: 44px; padding: 8px 16px; font-size: 18px;">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
