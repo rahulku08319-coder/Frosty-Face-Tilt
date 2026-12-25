@@ -127,7 +127,7 @@ export class AudioManager {
       src: ['assets/audio/bgm_winter.mp3'],
       loop: true,
       volume: 0.30,
-      preload: true,
+      preload: false,
     });
 
     const sfxPaths: Record<SfxName, { src: string; vol: number }> = {
@@ -150,14 +150,27 @@ export class AudioManager {
       });
     }
 
-    // Preload pre-generated expressive voice taunt clips
+    // Initialize voice taunt Howls lazily so initial gameReady() is not delayed
     for (const list of Object.values(VOICE_TAUNTS)) {
       for (const entry of list) {
         entry.howl = new Howl({
           src: [entry.src],
           volume: 0.92,
-          preload: true,
+          preload: false,
         });
+      }
+    }
+  }
+
+  public preloadDeferredAudio(): void {
+    if (this.bgm && this.bgm.state() === 'unloaded') {
+      this.bgm.load();
+    }
+    for (const list of Object.values(VOICE_TAUNTS)) {
+      for (const entry of list) {
+        if (entry.howl && entry.howl.state() === 'unloaded') {
+          entry.howl.load();
+        }
       }
     }
   }
@@ -207,6 +220,7 @@ export class AudioManager {
   }
 
   public unlockAndStartBgm(): void {
+    this.preloadDeferredAudio();
     if (!this.unlocked) {
       this.unlocked = true;
       if (Howler.ctx && Howler.ctx.state === 'suspended' && !this.systemPaused && !this.adMuted && this.systemAudioEnabled) {

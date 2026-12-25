@@ -127,7 +127,6 @@ class FrostyFaceTiltApp {
   private lastShakeKeyDir: -1 | 0 | 1 = 0;
   private lastTouchBtnDir: -1 | 0 | 1 = 0;
   private lastFaceTiltForShake = 0;
-  private lastMotionShakeAt = 0;
   private touchDragSteer = 0;
   private touchDragActive = false;
   private touchDragStartX = 0;
@@ -482,7 +481,8 @@ class FrostyFaceTiltApp {
   private async hydrateStorage(): Promise<void> {
     const today = getLocalDateKey();
     try {
-      await Promise.all([hydrateCloudSave(), ytPlayables.getLanguage()]);
+      void ytPlayables.getLanguage();
+      await hydrateCloudSave();
 
       const [
         best,
@@ -592,6 +592,7 @@ class FrostyFaceTiltApp {
     } finally {
       this.ui.sync(this.state, 0, this.isNewBest);
       ytPlayables.notifyGameReady();
+      this.audio.preloadDeferredAudio();
     }
 
     registerAutoSave(() => ({
@@ -1344,23 +1345,6 @@ class FrostyFaceTiltApp {
     canvas.addEventListener('pointercancel', endTouchDrag);
   }
 
-  private isAccelerometerAllowed(): boolean {
-    if (ytPlayables.isInPlayablesEnv()) return false;
-    if (typeof document !== 'undefined') {
-      const doc = document as Document & {
-        permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
-        featurePolicy?: { allowsFeature?: (feature: string) => boolean };
-      };
-      if (typeof doc.permissionsPolicy?.allowsFeature === 'function') {
-        if (!doc.permissionsPolicy.allowsFeature('accelerometer')) return false;
-      }
-      if (typeof doc.featurePolicy?.allowsFeature === 'function') {
-        if (!doc.featurePolicy.allowsFeature('accelerometer')) return false;
-      }
-    }
-    return typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
-  }
-
   private bindEvents(): void {
     // Resize handler
     const onResize = () => {
@@ -1374,21 +1358,6 @@ class FrostyFaceTiltApp {
     onResize();
 
     this.bindCanvasEvents(this.canvas);
-
-    // Optional mobile accelerometer shake support for Frost Shake-Off (skipped when restricted by Permissions-Policy)
-    if (this.isAccelerometerAllowed()) {
-      window.addEventListener('devicemotion', (e) => {
-        if (this.state.screen !== 'playing' || !this.state.player.frostShake.active) return;
-        const acc = e.accelerationIncludingGravity || e.acceleration;
-        if (!acc) return;
-        const mag = Math.abs(acc.x ?? 0) + Math.abs(acc.y ?? 0);
-        const now = performance.now();
-        if (mag > 18 && now - this.lastMotionShakeAt > 110) {
-          this.lastMotionShakeAt = now;
-          this.shakeFrostCrystal(0.56);
-        }
-      });
-    }
 
     // Keyboard controls (plus rapid A/D, Left/Right, or Space for Frost Shake-Off!)
     window.addEventListener('keydown', (e) => {

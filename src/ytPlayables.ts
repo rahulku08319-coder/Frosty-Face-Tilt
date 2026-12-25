@@ -211,7 +211,7 @@ class YouTubePlayablesBridge {
     return this.activeLanguage;
   }
 
-  public async loadData(timeoutMs = 2500): Promise<string | null> {
+  public async loadData(timeoutMs = 900): Promise<string | null> {
     try {
       if (typeof ytgame !== 'undefined' && typeof ytgame.game?.loadData === 'function') {
         const raw = await Promise.race([
