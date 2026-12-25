@@ -1344,6 +1344,23 @@ class FrostyFaceTiltApp {
     canvas.addEventListener('pointercancel', endTouchDrag);
   }
 
+  private isAccelerometerAllowed(): boolean {
+    if (ytPlayables.isInPlayablesEnv()) return false;
+    if (typeof document !== 'undefined') {
+      const doc = document as Document & {
+        permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
+        featurePolicy?: { allowsFeature?: (feature: string) => boolean };
+      };
+      if (typeof doc.permissionsPolicy?.allowsFeature === 'function') {
+        if (!doc.permissionsPolicy.allowsFeature('accelerometer')) return false;
+      }
+      if (typeof doc.featurePolicy?.allowsFeature === 'function') {
+        if (!doc.featurePolicy.allowsFeature('accelerometer')) return false;
+      }
+    }
+    return typeof window !== 'undefined' && 'DeviceMotionEvent' in window;
+  }
+
   private bindEvents(): void {
     // Resize handler
     const onResize = () => {
@@ -1358,8 +1375,8 @@ class FrostyFaceTiltApp {
 
     this.bindCanvasEvents(this.canvas);
 
-    // Optional mobile accelerometer shake support for Frost Shake-Off!
-    if (typeof window !== 'undefined' && 'DeviceMotionEvent' in window) {
+    // Optional mobile accelerometer shake support for Frost Shake-Off (skipped when restricted by Permissions-Policy)
+    if (this.isAccelerometerAllowed()) {
       window.addEventListener('devicemotion', (e) => {
         if (this.state.screen !== 'playing' || !this.state.player.frostShake.active) return;
         const acc = e.accelerationIncludingGravity || e.acceleration;
@@ -2212,8 +2229,8 @@ class FrostyFaceTiltApp {
       this.isNewBest = true;
       beatBest = true;
       saveBestScore(finalScore);
-      void ytPlayables.sendScore(finalScore);
     }
+    void ytPlayables.sendScore(this.state.bestScore);
     this.completedRuns += 1;
     this.awardRunCrystals(finalScore, beatBest, true);
     if (p.elapsed > this.state.bestSurvival) {
@@ -2274,8 +2291,8 @@ class FrostyFaceTiltApp {
       this.isNewBest = true;
       beatBest = true;
       saveBestScore(finalScore);
-      void ytPlayables.sendScore(finalScore);
     }
+    void ytPlayables.sendScore(this.state.bestScore);
     this.completedRuns += 1;
     this.ui.setSecondWindAdNotice('');
     this.ui.setSecondWindAdState(!this.reviveUsedThisRun, '📺 SECOND WIND (AD)', this.adInProgress);

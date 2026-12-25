@@ -77,10 +77,29 @@ export class FaceTiltTracker {
     this.calibSumAngle = 0;
   }
 
+  public static isCameraSupported(): boolean {
+    if (typeof ytgame !== 'undefined' && ytgame.IN_PLAYABLES_ENV) {
+      return false;
+    }
+    if (typeof document !== 'undefined') {
+      const doc = document as Document & {
+        permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
+        featurePolicy?: { allowsFeature?: (feature: string) => boolean };
+      };
+      if (typeof doc.permissionsPolicy?.allowsFeature === 'function') {
+        if (!doc.permissionsPolicy.allowsFeature('camera')) return false;
+      }
+      if (typeof doc.featurePolicy?.allowsFeature === 'function') {
+        if (!doc.featurePolicy.allowsFeature('camera')) return false;
+      }
+    }
+    return Boolean(typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia);
+  }
+
   public async enable(): Promise<boolean> {
     if (this.active) return true;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.status = 'No webcam API — using keys/mouse/touch';
+    if (!FaceTiltTracker.isCameraSupported()) {
+      this.status = 'Using keys/mouse/touch';
       return false;
     }
 

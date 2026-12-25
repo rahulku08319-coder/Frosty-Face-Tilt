@@ -346,7 +346,7 @@ async function flushCloudSaveString(serialized: string): Promise<void> {
 }
 
 function triggerCloudSaveIfSdkPresent(): void {
-  if (!cloudHydrationDone && ytPlayables.isInPlayablesEnv()) {
+  if (!cloudHydrationDone && ytPlayables.isSdkPresent()) {
     return;
   }
   if (ytPlayables.isSdkPresent()) {

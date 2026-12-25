@@ -11,6 +11,7 @@ import {
   type ToastNotice,
 } from './types';
 import { getChapterSpecs, getLevelConfig, TOTAL_LEVELS } from './levels';
+import { FaceTiltTracker } from './faceTracker';
 
 export interface UiCallbacks {
   onStart: () => void;
@@ -290,7 +291,18 @@ export class GameUI {
     this.onBuyOrEquipHat = callbacks.onBuyOrEquipHat;
     this.onSelectLevel = callbacks.onSelectLevel;
     this.isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    if (this.isCoarsePointer) {
+    const cameraAvailable = FaceTiltTracker.isCameraSupported();
+    if (!cameraAvailable) {
+      this.btnTitleWebcam.classList.add('hidden');
+      this.titleWebcamStatus.classList.add('hidden');
+      this.btnHudWebcam.classList.add('hidden');
+      this.controlsHint.innerHTML = this.isCoarsePointer
+        ? 'Drag anywhere on screen or hold <strong>◀ LEAN / LEAN ▶</strong> to balance!'
+        : 'Steer with <strong>A / D</strong>, <strong>Arrow Keys</strong>, or <strong>Mouse Drag</strong>.';
+      this.frostShakeHint.textContent = this.isCoarsePointer
+        ? 'SWIPE FAST OR TAP ◀ / ▶!'
+        : 'TAP A / D, SPACE, OR SHAKE MOUSE FAST!';
+    } else if (this.isCoarsePointer) {
       this.controlsHint.innerHTML =
         'Use <strong>Webcam Head Tilt</strong>, drag anywhere on screen, or hold <strong>◀ LEAN / LEAN ▶</strong>!';
       this.frostShakeHint.textContent = 'SHAKE PHONE/HEAD, SWIPE FAST, OR TAP ◀ / ▶!';
